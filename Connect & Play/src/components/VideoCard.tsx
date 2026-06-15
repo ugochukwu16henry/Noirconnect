@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { tierBadgeClass, type Tier } from "@/lib/tier";
 import { CATALOG_CREATOR_HANDLE } from "@/lib/brand";
+import { isPremiumLocked } from "@/lib/premium-gate";
 
 export type VideoCardData = {
   id: string;
@@ -25,7 +26,7 @@ export function VideoCard({ v }: { v: VideoCardData }) {
         <span className={`absolute top-2 right-2 text-[10px] tracking-[0.2em] uppercase px-2 py-1 border rounded-sm ${tierBadgeClass(v.tier)}`}>
           {v.tier}
         </span>
-        {v.tier === "premium" && (
+        {isPremiumLocked(v.tier) && (
           <div className="absolute inset-0 bg-background/60 backdrop-blur-sm flex items-center justify-center">
             <span className="text-xs tracking-[0.3em] text-primary uppercase">Premium · Locked</span>
           </div>

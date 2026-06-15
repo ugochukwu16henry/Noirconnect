@@ -25,6 +25,6 @@ export function usesLustpress(tier: Tier | "all") {
   return tier === "all" || tier === "standard" || tier === "pro";
 }
 
-export function usesUploads(tier: Tier | "all") {
+export function usesXvideosPremium(tier: Tier | "all") {
   return tier === "premium";
 }

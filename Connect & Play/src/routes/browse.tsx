@@ -6,7 +6,7 @@ import { VideoCard, type VideoCardData } from "@/components/VideoCard";
 import { useState } from "react";
 import type { Tier } from "@/lib/tier";
 import { CATEGORIES, getCategory } from "@/lib/categories";
-import { browseEpornerVideos } from "@/lib/api/eporner.functions";
+import { browseCatalog } from "@/lib/api/catalog.functions";
 import { SITE_NAME } from "@/lib/brand";
 import { z } from "zod";
 
@@ -29,17 +29,26 @@ function Browse() {
   const { cat } = Route.useSearch();
   const category = cat ? getCategory(cat) : null;
   const [tier, setTier] = useState<Tier | "all">("all");
-  const browse = useServerFn(browseEpornerVideos);
+  const browse = useServerFn(browseCatalog);
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, error, isError } = useQuery({
     queryKey: ["catalog-videos", tier, cat ?? "all"],
     queryFn: async () => {
-      const res = await browse({ data: { category: cat, perPage: 60, order: "most-popular" } });
-      let videos = res.videos as VideoCardData[];
-      if (tier !== "all") videos = videos.filter((v) => v.tier === tier);
-      return videos;
+      const res = await browse({ data: { tier, category: cat, perPage: 60 } });
+      return res;
     },
+    retry: 1,
   });
+
+  const videos = (data?.videos ?? []) as VideoCardData[];
+  const catalogWarning = data?.warning;
+
+  const tierHint =
+    tier === "basic" ? "Basic floor · 480p catalogue"
+    : tier === "standard" ? "Standard floor · 720p via extended catalogue"
+    : tier === "pro" ? "Pro floor · 1080p via extended catalogue"
+    : tier === "premium" ? "Premium · curated catalogue"
+    : "All floors";
 
   return (
     <div className="min-h-screen">
@@ -51,6 +60,7 @@ function Browse() {
               {category ? "Category" : "The Floor"}
             </p>
             <h1 className="font-display text-5xl">{category ? category.label : "Browse"}</h1>
+            <p className="text-xs text-muted-foreground mt-2">{tierHint}</p>
           </div>
           <div className="flex gap-1 border border-border rounded-sm p-1">
             {TIERS.map((t) => (
@@ -92,15 +102,34 @@ function Browse() {
 
         {isLoading ? (
           <p className="text-muted-foreground">Loading…</p>
-        ) : !data || data.length === 0 ? (
+        ) : isError ? (
+          <div className="text-center py-32 border border-dashed border-border rounded-sm">
+            <p className="font-display text-2xl mb-2">Could not load videos.</p>
+            <p className="text-muted-foreground text-sm">{(error as Error).message}</p>
+          </div>
+        ) : !videos.length ? (
           <div className="text-center py-32 border border-dashed border-border rounded-sm">
             <p className="font-display text-2xl mb-2">The floor is quiet.</p>
-            <p className="text-muted-foreground text-sm">No videos here yet.</p>
+            <p className="text-muted-foreground text-sm max-w-md mx-auto">
+              {catalogWarning ??
+                ((tier === "standard" || tier === "pro")
+                  ? "Start the catalogue server: cd lustpress && bun run start:prod"
+                  : tier === "premium"
+                    ? "Start the premium catalogue: cd xvideos-service && python server.py"
+                    : "No videos here yet.")}
+            </p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
-            {data.map((v) => <VideoCard key={v.id} v={v} />)}
-          </div>
+          <>
+            {catalogWarning && (
+              <p className="text-xs text-amber-500/90 mb-6 border border-amber-500/30 rounded-sm px-4 py-3 bg-amber-500/5">
+                {catalogWarning}
+              </p>
+            )}
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+              {videos.map((v) => <VideoCard key={v.id} v={v} />)}
+            </div>
+          </>
         )}
       </div>
     </div>

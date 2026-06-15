@@ -7,11 +7,10 @@ import { useEffect, useState } from "react";
 import { tierBadgeClass, TIER_META } from "@/lib/tier";
 import { toast } from "sonner";
 import { detectEmbed } from "@/lib/embed";
-import { getEpornerVideo } from "@/lib/api/eporner.functions";
+import { getCatalogVideo } from "@/lib/api/catalog.functions";
 import { SITE_NAME } from "@/lib/brand";
-
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const isCatalogId = (id: string) => !UUID_RE.test(id);
+import { isCatalogId } from "@/lib/catalog-id";
+import { isPremiumLocked } from "@/lib/premium-gate";
 
 export const Route = createFileRoute("/watch/$id")({
   head: () => ({ meta: [{ title: `Watch — ${SITE_NAME}` }] }),
@@ -20,9 +19,9 @@ export const Route = createFileRoute("/watch/$id")({
 
 function Watch() {
   const { id } = Route.useParams();
-  const isCatalog = isCatalogId(id);
+  const catalog = isCatalogId(id);
   const qc = useQueryClient();
-  const fetchEporner = useServerFn(getEpornerVideo);
+  const fetchCatalog = useServerFn(getCatalogVideo);
   const [userId, setUserId] = useState<string | null>(null);
   const [myRating, setMyRating] = useState<number | null>(null);
 
@@ -30,10 +29,10 @@ function Watch() {
     supabase.auth.getSession().then(({ data }) => setUserId(data.session?.user?.id ?? null));
   }, []);
 
-  const { data: v } = useQuery({
-    queryKey: ["video", id, isCatalog],
+  const { data: v, isError, error } = useQuery({
+    queryKey: ["video", id, catalog],
     queryFn: async () => {
-      if (isCatalog) return fetchEporner({ data: { id } });
+      if (catalog) return fetchCatalog({ data: { id } });
       const { data, error } = await supabase
         .from("videos")
         .select("id,title,description,thumbnail_url,video_url,tier,views_count,ratings_avg,ratings_count,profiles(handle,bio)")
@@ -45,7 +44,7 @@ function Watch() {
 
   useEffect(() => {
     if (!userId || !v) return;
-    if (isCatalog) {
+    if (catalog) {
       supabase.from("external_ratings").select("stars")
         .eq("external_id", id).eq("user_id", userId).maybeSingle()
         .then(({ data }) => setMyRating(data?.stars ?? null));
@@ -54,12 +53,12 @@ function Watch() {
     supabase.rpc("increment_video_views", { p_video_id: v.id });
     supabase.from("ratings").select("stars").eq("video_id", v.id).eq("user_id", userId).maybeSingle()
       .then(({ data }) => setMyRating(data?.stars ?? null));
-  }, [userId, v, isCatalog, id]);
+  }, [userId, v, catalog, id]);
 
   const rate = async (stars: number) => {
     if (!userId) { toast.error("Sign in to rate"); return; }
     if (!v) return;
-    if (isCatalog) {
+    if (catalog) {
       const { error } = await supabase.from("external_ratings").upsert(
         { external_id: id, video_title: v.title, user_id: userId, stars },
         { onConflict: "external_id,user_id" },
@@ -77,16 +76,29 @@ function Watch() {
     qc.invalidateQueries({ queryKey: ["video", id] });
   };
 
+  if (isError) {
+    return (
+      <div className="min-h-screen">
+        <Nav />
+        <div className="max-w-lg mx-auto px-6 py-24 text-center">
+          <p className="font-display text-3xl mb-3">Video unavailable</p>
+          <p className="text-sm text-muted-foreground mb-8">{(error as Error).message}</p>
+          <Link to="/browse" className="text-primary text-xs tracking-[0.2em] uppercase hover:underline">Back to browse</Link>
+        </div>
+      </div>
+    );
+  }
+
   if (!v) return <div className="min-h-screen"><Nav /><p className="p-12 text-muted-foreground">Loading…</p></div>;
 
-  const isPremiumLocked = v.tier === "premium"; // demo: gate
+  const locked = isPremiumLocked(v.tier);
 
   return (
     <div className="min-h-screen">
       <Nav />
       <div className="max-w-5xl mx-auto px-6 py-10">
         <div className="aspect-video bg-secondary rounded-sm overflow-hidden border border-border relative">
-          {isPremiumLocked ? (
+          {locked ? (
             <div className="w-full h-full flex flex-col items-center justify-center bg-background/70 backdrop-blur-md text-center px-6">
               <p className="text-[10px] tracking-[0.3em] text-primary uppercase mb-4">Premium · Locked</p>
               <p className="font-display text-3xl mb-4">A members-only piece.</p>

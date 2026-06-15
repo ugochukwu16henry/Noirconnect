@@ -42,6 +42,7 @@ export const seedFromOpenApi = createServerFn({ method: "POST" })
       query,
       order: data.order as EpornerOrder,
       thumbsize: "big",
+      gay: cat?.epornerGay ?? 0,
     });
 
     const collected = videos.map((v) => ({

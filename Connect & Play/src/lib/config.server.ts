@@ -19,10 +19,17 @@ import process from "node:process";
 export function getServerConfig() {
   return {
     nodeEnv: process.env.NODE_ENV,
-    lustpressUrl: process.env.LUSTPRESS_URL ?? "http://localhost:3000",
+    lustpressUrl: process.env.LUSTPRESS_URL ?? "http://127.0.0.1:3000",
+    xvideosServiceUrl: process.env.XVIDEOS_SERVICE_URL ?? "http://127.0.0.1:3001",
   };
 }
 
 export function getLustpressBaseUrl() {
-  return getServerConfig().lustpressUrl.replace(/\/$/, "");
+  const raw = getServerConfig().lustpressUrl ?? "http://127.0.0.1:3000";
+  return raw.replace(/^["']|["']$/g, "").replace(/\/$/, "");
+}
+
+export function getXvideosServiceUrl() {
+  const raw = getServerConfig().xvideosServiceUrl ?? "http://127.0.0.1:3001";
+  return raw.replace(/^["']|["']$/g, "").replace(/\/$/, "");
 }

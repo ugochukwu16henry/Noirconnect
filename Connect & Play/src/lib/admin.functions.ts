@@ -86,12 +86,13 @@ export const getRatingsDashboard = createServerFn({ method: "GET" })
     ]);
 
     if (uploaded.error) throw new Error(uploaded.error.message);
-    if (catalog.error) throw new Error(catalog.error.message);
+    // external_ratings table may not exist until migration is applied
+    const catalogRows = catalog.error ? [] : (catalog.data ?? []);
 
     const userIds = [
       ...new Set([
         ...(uploaded.data ?? []).map((r) => r.user_id),
-        ...(catalog.data ?? []).map((r) => r.user_id),
+        ...catalogRows.map((r) => r.user_id),
       ]),
     ];
     const handles = await handlesFor(supabase, userIds);
@@ -113,7 +114,7 @@ export const getRatingsDashboard = createServerFn({ method: "GET" })
       });
     }
 
-    for (const r of catalog.data ?? []) {
+    for (const r of catalogRows) {
       rows.push({
         id: r.id,
         stars: r.stars,

@@ -1,16 +1,13 @@
 import { Link, useRouter } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
 import type { User } from "@supabase/supabase-js";
 import { SITE_NAME } from "@/lib/brand";
-import { checkAdminAccess } from "@/lib/admin.functions";
 
 export function Nav() {
   const router = useRouter();
   const [user, setUser] = useState<User | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
-  const checkAdmin = useServerFn(checkAdminAccess);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setUser(data.session?.user ?? null));
@@ -20,10 +17,10 @@ export function Nav() {
 
   useEffect(() => {
     if (!user) { setIsAdmin(false); return; }
-    checkAdmin()
-      .then((ok) => setIsAdmin(ok))
+    supabase.from("profiles").select("is_admin").eq("id", user.id).maybeSingle()
+      .then(({ data }) => setIsAdmin(data?.is_admin === true))
       .catch(() => setIsAdmin(false));
-  }, [user, checkAdmin]);
+  }, [user]);
 
   const signOut = async () => {
     await supabase.auth.signOut();
